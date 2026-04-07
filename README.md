@@ -1,16 +1,22 @@
-# React + Vite
+# Website
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Vite + React app deployed to GitHub Pages.
 
-Currently, two official plugins are available:
+## Why the MIME error happened
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+If GitHub Pages serves `src/main.jsx` directly, the browser receives `text/jsx` instead of compiled JavaScript and blocks the module script.
 
-## React Compiler
+This repo now includes a Pages workflow that builds Vite and publishes the `dist` output.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Deployment setup
 
-## Expanding the ESLint configuration
+1. Push to the `main` branch.
+2. In GitHub, open `Settings -> Pages`.
+3. Set `Source` to `GitHub Actions`.
+4. Wait for the `Deploy Vite Site to GitHub Pages` workflow to finish.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Local commands
+
+- `npm run dev` starts local development.
+- `npm run build` creates production files in `dist`.
+- `npm run preview` previews the production build locally.
