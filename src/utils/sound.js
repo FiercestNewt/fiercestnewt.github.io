@@ -1,4 +1,5 @@
 let audioContext
+let backgroundMusic
 
 const getAudioContext = () => {
   if (typeof window === 'undefined') return null
@@ -27,6 +28,43 @@ const tone = (ctx, frequency, duration, type = 'square', volume = 0.04) => {
   oscillator.start(now)
   oscillator.stop(now + duration)
 }
+
+const stopBackgroundMusic = () => {
+  if (backgroundMusic) {
+    backgroundMusic.pause()
+    backgroundMusic.currentTime = 0
+    backgroundMusic = undefined
+  }
+}
+
+export const startBackgroundMusic = async () => {
+  if (typeof window === 'undefined') return false
+
+  const ctx = getAudioContext()
+  if (ctx?.state === 'suspended') {
+    await ctx.resume()
+  }
+
+  if (backgroundMusic) {
+    return true
+  }
+
+  backgroundMusic = new Audio('/music/background.mp3')
+  backgroundMusic.loop = true
+  backgroundMusic.volume = 0.35
+  backgroundMusic.preload = 'auto'
+
+  try {
+    await backgroundMusic.play()
+  } catch {
+    stopBackgroundMusic()
+    return false
+  }
+
+  return true
+}
+
+export { stopBackgroundMusic }
 
 export const playChoiceSound = (effects) => {
   const ctx = getAudioContext()

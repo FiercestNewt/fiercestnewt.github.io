@@ -1,13 +1,18 @@
-import { useEffect, useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import EndScreen from './components/EndScreen'
 import EventCard from './components/EventCard'
+import MiniGame from './components/MiniGame'
 import StatBar from './components/StatBar'
 import { gameReducer, initialState } from './game/gameReducer'
-import { playChoiceSound, playOutcomeSound } from './utils/sound'
+import { playChoiceSound, playOutcomeSound, startBackgroundMusic, stopBackgroundMusic } from './utils/sound'
 
 function App() {
   const [state, dispatch] = useReducer(gameReducer, initialState)
   const previousStatusRef = useRef(state.status)
+  const [musicEnabled, setMusicEnabled] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return window.localStorage.getItem('music-enabled') === 'true'
+  })
 
   useEffect(() => {
     const previousStatus = previousStatusRef.current
@@ -17,38 +22,91 @@ function App() {
     previousStatusRef.current = state.status
   }, [state.status])
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('music-enabled', String(musicEnabled))
+    }
+
+    if (musicEnabled) {
+      void startBackgroundMusic()
+    } else {
+      stopBackgroundMusic()
+    }
+
+    return () => {
+      stopBackgroundMusic()
+    }
+  }, [musicEnabled])
+
   const handleChoice = (choice) => {
     playChoiceSound(choice.effects)
     dispatch({
-      type: 'CHOOSE_OPTION',
+      type: 'RESOLVE_TURN',
       payload: {
-        ...choice,
         eventTitle: state.currentEvent.title,
+        choiceText: choice.text,
+        effects: choice.effects,
       },
     })
-    dispatch({ type: 'NEXT_ROUND' })
+  }
+
+  const handleMiniGameComplete = (result) => {
+    playChoiceSound(result.effects)
+    dispatch({
+      type: 'RESOLVE_TURN',
+      payload: {
+        eventTitle: state.currentEvent.title,
+        choiceText: result.choiceText,
+        effects: result.effects,
+      },
+    })
   }
 
   const progressPercent = Math.round((state.currentRound / state.totalRounds) * 100)
 
   const statConfig = [
-    { key: 'energy', label: 'Energy', colorClass: 'bg-emerald-500' },
-    { key: 'gpa', label: 'GPA', colorClass: 'bg-sky-500' },
-    { key: 'performance', label: 'Performance', colorClass: 'bg-yellow-500' },
-    { key: 'stress', label: 'Stress', colorClass: 'bg-rose-500' },
+    { key: 'energy', label: 'Energy', colorClass: 'bg-emerald-500', maxValue: 100 },
+    {
+      key: 'gpa',
+      label: 'GPA',
+      colorClass: 'bg-sky-500',
+      maxValue: 4,
+      formatValue: (value) => value.toFixed(2),
+    },
+    { key: 'performance', label: 'Performance', colorClass: 'bg-yellow-500', maxValue: 100 },
+    { key: 'stress', label: 'Stress', colorClass: 'bg-rose-500', maxValue: 100 },
   ]
 
-  const formatEffect = (value) => (value > 0 ? `+${value}` : `${value}`)
+  const formatEffect = (value, stat) => {
+    const normalized = stat === 'gpa' ? Number(value).toFixed(2) : `${value}`
+    return value > 0 ? `+${normalized}` : normalized
+  }
 
   const effectOrder = ['energy', 'gpa', 'performance', 'stress']
+  const currentEventIsMinigame = state.currentEvent?.kind === 'minigame'
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,_#2f2316_0%,_#110c07_45%,_#080604_100%)] px-4 py-8 text-amber-50 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-3xl space-y-6">
         <header className="trail-panel animate-fade-in space-y-4">
-          <h1 className="text-center text-2xl font-bold uppercase tracking-[0.1em] text-amber-100 sm:text-4xl">
-            Cougar Quest: Surviving BYU
-          </h1>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-2">
+              <h1 className="text-2xl font-bold uppercase tracking-[0.1em] text-amber-100 sm:text-4xl">
+                Cougar Quest: Surviving BYU
+              </h1>
+              <p className="max-w-xl text-[10px] leading-relaxed text-amber-100/75 sm:text-xs">
+                A survival story about balancing classes, training, travel, and the pressure that comes with being a student athlete.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMusicEnabled((enabled) => !enabled)}
+              className="trail-button w-full text-center sm:w-auto sm:min-w-40"
+            >
+              {musicEnabled ? 'Music On' : 'Music Off'}
+            </button>
+          </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs uppercase tracking-[0.12em] text-amber-100/90 sm:text-sm">
@@ -72,13 +130,24 @@ function App() {
                 label={stat.label}
                 value={state[stat.key]}
                 colorClass={stat.colorClass}
+                maxValue={stat.maxValue}
+                formatValue={stat.formatValue}
               />
             ))}
           </div>
         </header>
 
         {state.status === 'playing' ? (
-          <EventCard event={state.currentEvent} onChoose={handleChoice} />
+          currentEventIsMinigame ? (
+            <MiniGame
+              challenge={state.currentEvent.minigame}
+              eventTitle={state.currentEvent.title}
+              eventDescription={state.currentEvent.description}
+              onComplete={handleMiniGameComplete}
+            />
+          ) : (
+            <EventCard event={state.currentEvent} onChoose={handleChoice} />
+          )
         ) : (
           <EndScreen
             status={state.status}
@@ -117,7 +186,7 @@ function App() {
                           key={stat}
                           className="border border-amber-300/60 bg-[#1b130b] px-2 py-1 uppercase text-amber-100"
                         >
-                          {stat}: {formatEffect(entry.effects[stat])}
+                          {stat}: {formatEffect(entry.effects[stat], stat)}
                         </span>
                       ))}
                   </div>

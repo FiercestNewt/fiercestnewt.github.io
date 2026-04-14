@@ -2,7 +2,7 @@ import { EVENTS } from './events'
 
 const INITIAL_STATS = {
   energy: 70,
-  gpa: 70,
+  gpa: 3.25,
   performance: 70,
   stress: 30,
 }
@@ -15,6 +15,7 @@ const FAIL_MESSAGES = {
 }
 
 const clamp = (value) => Math.max(0, Math.min(100, value))
+const clampGPA = (value) => Math.max(0, Math.min(4.0, value))
 
 const pickRandomEvent = (pool) => {
   if (!pool.length) {
@@ -28,17 +29,29 @@ const pickRandomEvent = (pool) => {
 }
 
 const evaluateFailure = (stats) => {
-  if (stats.energy <= 0) return FAIL_MESSAGES.energy
-  if (stats.gpa <= 0) return FAIL_MESSAGES.gpa
-  if (stats.performance <= 0) return FAIL_MESSAGES.performance
-  if (stats.stress >= 100) return FAIL_MESSAGES.stress
+  if (stats.energy <= 15) return FAIL_MESSAGES.energy
+  if (stats.gpa <= 2.0) return FAIL_MESSAGES.gpa
+  if (stats.performance <= 25) return FAIL_MESSAGES.performance
+  if (stats.stress >= 75) return FAIL_MESSAGES.stress
   return null
+}
+
+const resolveNextEvent = (state) => {
+  const pool = state.remainingEvents.length ? state.remainingEvents : EVENTS
+  const nextPick = pickRandomEvent(pool)
+
+  return {
+    ...state,
+    currentRound: state.currentRound + 1,
+    currentEvent: nextPick.picked,
+    remainingEvents: nextPick.remaining,
+  }
 }
 
 const getFinishSummary = (stats) => {
   if (stats.stress >= 80) return 'You survived, but at a cost'
-  if (stats.gpa <= 40) return 'You struggled academically'
-  if (stats.energy >= 55 && stats.gpa >= 55 && stats.performance >= 55 && stats.stress <= 60) {
+  if (stats.gpa <= 2.5) return 'You struggled academically'
+  if (stats.energy >= 55 && stats.gpa >= 3.0 && stats.performance >= 55 && stats.stress <= 60) {
     return 'You thrived as a student athlete'
   }
   return 'You survived, but at a cost'
@@ -64,20 +77,21 @@ export const initialState = buildInitialState()
 
 export const gameReducer = (state, action) => {
   switch (action.type) {
-    case 'CHOOSE_OPTION': {
+    case 'CHOOSE_OPTION':
+    case 'RESOLVE_TURN': {
       if (state.status !== 'playing') return state
 
-      const choice = action.payload
-      const effects = choice.effects ?? {}
+      const payload = action.payload ?? {}
+      const effects = payload.effects ?? {}
       const historyEntry = {
         round: state.currentRound,
-        eventTitle: choice.eventTitle,
-        choiceText: choice.text,
+        eventTitle: payload.eventTitle ?? state.currentEvent.title,
+        choiceText: payload.choiceText ?? payload.text ?? 'Unknown decision',
         effects,
       }
       const updatedStats = {
         energy: clamp(state.energy + (effects.energy ?? 0)),
-        gpa: clamp(state.gpa + (effects.gpa ?? 0)),
+        gpa: clampGPA(state.gpa + (effects.gpa ?? 0)),
         performance: clamp(state.performance + (effects.performance ?? 0)),
         stress: clamp(state.stress + (effects.stress ?? 0)),
       }
@@ -103,9 +117,14 @@ export const gameReducer = (state, action) => {
         }
       }
 
+      const nextState = resolveNextEvent({ ...state, ...updatedStats })
+
       return {
         ...state,
         ...updatedStats,
+        currentRound: nextState.currentRound,
+        currentEvent: nextState.currentEvent,
+        remainingEvents: nextState.remainingEvents,
         history: [historyEntry, ...state.history].slice(0, 6),
       }
     }
@@ -114,15 +133,9 @@ export const gameReducer = (state, action) => {
       if (state.status !== 'playing') return state
       if (state.currentRound >= state.totalRounds) return state
 
-      const pool = state.remainingEvents.length ? state.remainingEvents : EVENTS
-      const nextPick = pickRandomEvent(pool)
+      const nextState = resolveNextEvent(state)
 
-      return {
-        ...state,
-        currentRound: state.currentRound + 1,
-        currentEvent: nextPick.picked,
-        remainingEvents: nextPick.remaining,
-      }
+      return nextState
     }
 
     case 'GAME_OVER': {

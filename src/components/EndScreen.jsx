@@ -8,7 +8,7 @@ const EndScreen = ({ status, message, stats, onRestart }) => {
 
       <div className="grid grid-cols-2 gap-3 text-sm text-amber-100/95 sm:grid-cols-4">
         <div className="border border-amber-400/60 bg-[#120d07] p-3">Energy: {stats.energy}</div>
-        <div className="border border-amber-400/60 bg-[#120d07] p-3">GPA: {stats.gpa}</div>
+        <div className="border border-amber-400/60 bg-[#120d07] p-3">GPA: {stats.gpa.toFixed(2)}</div>
         <div className="border border-amber-400/60 bg-[#120d07] p-3">Performance: {stats.performance}</div>
         <div className="border border-amber-400/60 bg-[#120d07] p-3">Stress: {stats.stress}</div>
       </div>
